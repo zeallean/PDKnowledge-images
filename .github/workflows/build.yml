@@ -1,0 +1,46 @@
+name: Build Custom Answer & Caddy
+
+on:
+  workflow_dispatch: # 支持随时在网页手动点击触发更新
+  schedule:
+    - cron: '0 2 * * 1' # 每周一凌晨 2 点自动拉取官方最新版重新编译
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    strategy:
+      matrix:
+        include:
+          - name: pd-answer
+            dockerfile: Dockerfile.answer
+          - name: pd-caddy
+            dockerfile: Dockerfile.caddy
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set lowercase image name
+        run: echo "IMAGE_NAME=${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.name }}" >> $GITHUB_ENV
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
