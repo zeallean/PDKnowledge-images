@@ -5,8 +5,8 @@ FROM apache/answer:latest AS answer-base
 FROM golang:alpine AS builder
 COPY --from=answer-base /usr/bin/answer /usr/bin/answer
 
-RUN apk --no-cache add build-base git bash nodejs npm && \
-    npm install -g pnpm
+# 直接通过 apk 安装 pnpm，避免 npm 全局安装导致的 exec format error
+RUN apk --no-cache add build-base git bash nodejs npm pnpm
 
 # 开启静态编译并构建包含企微插件的二进制文件
 ENV CGO_ENABLED=0
