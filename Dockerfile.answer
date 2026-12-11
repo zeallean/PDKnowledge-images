@@ -5,15 +5,18 @@ FROM apache/answer:latest AS answer-base
 FROM golang:alpine AS builder
 COPY --from=answer-base /usr/bin/answer /usr/bin/answer
 
-RUN apk --no-cache add build-base git bash nodejs npm pnpm libc6-compat && \
-    mkdir -p /root/.config/pnpm && \
-    printf "dangerously-allow-all-builds=true\nstrict-dep-builds=false\n" > /root/.config/pnpm/rc
+# 安装 pnpm v9，并用明确的 #!/bin/sh 包装入口避免 Go 调用时出现 exec format error
+RUN apk --no-cache add build-base git bash nodejs npm libc6-compat && \
+    npm install -g pnpm@9 && \
+    PNPM_ENTRY="$(npm root -g)/pnpm/bin/pnpm.cjs" && \
+    rm -f /usr/local/bin/pnpm /usr/bin/pnpm && \
+    printf '#!/bin/sh\nexec node "%s" "$@"\n' "$PNPM_ENTRY" > /usr/local/bin/pnpm && \
+    chmod +x /usr/local/bin/pnpm && \
+    pnpm --version
 
-# 放行 pnpm v10 依赖构建脚本，并调大 Node 堆内存防止前端打包溢出
+# 调大 Node 堆内存限制，防止编译 editor-chart 等前端插件时 OOM 退出
 ENV CGO_ENABLED=0 \
-    NODE_OPTIONS="--max-old-space-size=4096" \
-    npm_config_dangerously_allow_all_builds=true \
-    npm_config_strict_dep_builds=false
+    NODE_OPTIONS="--max-old-space-size=4096"
 
 RUN answer build \
     --with github.com/apache/answer-plugins/user-center-wecom@latest \
