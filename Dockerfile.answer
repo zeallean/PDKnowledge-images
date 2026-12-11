@@ -12,6 +12,10 @@ RUN apk --no-cache add build-base git bash nodejs npm pnpm
 ENV CGO_ENABLED=0
 RUN answer build \
     --with github.com/apache/answer-plugins/user-center-wecom@latest \
+    --with github.com/apache/answer-plugins/quick-links@latest \
+    --with github.com/apache/answer-plugins/embed-basic@latest \
+    --with github.com/apache/answer-plugins/editor-chart@latest \
+    --with github.com/apache/answer-plugins/render-markdown-codehighlight@latest \
     --output /usr/bin/new_answer
 
 # 第三阶段：放回官方基础镜像中
