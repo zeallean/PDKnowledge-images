@@ -5,11 +5,16 @@ FROM apache/answer:latest AS answer-base
 FROM golang:alpine AS builder
 COPY --from=answer-base /usr/bin/answer /usr/bin/answer
 
-# 直接通过 apk 安装 pnpm，避免 npm 全局安装导致的 exec format error
-RUN apk --no-cache add build-base git bash nodejs npm pnpm
+RUN apk --no-cache add build-base git bash nodejs npm pnpm libc6-compat && \
+    mkdir -p /root/.config/pnpm && \
+    printf "dangerously-allow-all-builds=true\nstrict-dep-builds=false\n" > /root/.config/pnpm/rc
 
-# 开启静态编译并构建包含企微插件的二进制文件
-ENV CGO_ENABLED=0
+# 放行 pnpm v10 依赖构建脚本，并调大 Node 堆内存防止前端打包溢出
+ENV CGO_ENABLED=0 \
+    NODE_OPTIONS="--max-old-space-size=4096" \
+    npm_config_dangerously_allow_all_builds=true \
+    npm_config_strict_dep_builds=false
+
 RUN answer build \
     --with github.com/apache/answer-plugins/user-center-wecom@latest \
     --with github.com/apache/answer-plugins/quick-links@latest \
